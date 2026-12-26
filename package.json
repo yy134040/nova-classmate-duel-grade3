@@ -1,0 +1,22 @@
+{
+  "name": "nova-classmate-duel-grade3",
+  "version": "1.0.0",
+  "private": true,
+  "description": "星穹对决 · 同学大作战（三年级单人版）",
+  "scripts": {
+    "dev": "node scripts/preview.cjs",
+    "build": "node scripts/build.cjs",
+    "test": "node scripts/test.cjs",
+    "check": "npm run build && npm test",
+    "release:source": "node scripts/source.cjs",
+    "desktop": "electron desktop",
+    "preview:workbench": "node scripts/preview.cjs --split",
+    "windows:workbench": "npm run preview:workbench && python scripts/desktop.py windows --workbench",
+    "desktop:check": "electron desktop --star-duel-check",
+    "windows": "npm run check && python scripts/desktop.py windows",
+    "win7": "npm run dev && python scripts/desktop.py win7 --preview",
+    "offline": "npm run check && python3 scripts/desktop.py offline",
+    "mac": "npm run check && python3 scripts/desktop.py mac"
+  },
+  "engines": {"node": ">=20"}
+}
