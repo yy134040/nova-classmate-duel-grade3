@@ -40,6 +40,11 @@ test('reward wheel renamed, edit entry only in parent settings, hall entry dedup
   // 家长设置里有编辑奖项（parent 来源）和检查更新
   assert.match(mate, /btn\('editRewards'.*'parent'\)/);
   assert.match(mate, /btn\('checkUpdate'/);
+  // 编辑奖项/清空战报/开启新赛季与检查更新同为默认按钮样式（无 subtle 无框类）
+  assert.doesNotMatch(mate, /btn\('(?:editRewards|clearReports|lbClear)'[^)]*'subtle'/);
+  assert.match(mate, /btn\('editRewards',icon\('edit'\)\+'编辑奖项','','parent'\)/);
+  assert.match(mate, /btn\('clearReports','清空战报记录'\)/);
+  assert.match(mate, /btn\('lbClear','排行榜开启新赛季'\)/);
   // 大厅上边入口去掉，底下 dock 保留
   const header = modes.split('function hallHeader')[1].split('function backBtn')[0];
   assert.doesNotMatch(header, /parentSettings/);
@@ -97,4 +102,13 @@ test('parent PIN gate: slots show lines only, wrong clears, correct unlocks', ()
   assert.match(a.panel().title, /家长设置/);
   assert.match(a.panel().body, /编辑奖项/);
   assert.match(a.panel().body, /检查更新/);
+});
+
+test('mode hall cards uniform in landscape, portrait grid unchanged', () => {
+  const css = src('starlight.css');
+  // 横屏（宽屏与手机矮横屏）均为 3 列 x 2 行等分，双星卡不再跨两列
+  assert.equal((css.match(/grid-template-columns:repeat\(3,minmax\(0,1fr\)\);grid-template-rows:repeat\(2,minmax\(0,1fr\)\)/g) || []).length, 2);
+  assert.doesNotMatch(css, /grid-column:span 2/);
+  // 竖屏/窄屏保持原两列统一网格
+  assert.match(css, /grid-template-columns:repeat\(2,minmax\(0,1fr\)\);grid-template-rows:repeat\(5,minmax\(0,1fr\)\)/);
 });

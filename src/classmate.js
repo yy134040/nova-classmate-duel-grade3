@@ -126,8 +126,8 @@ function parentSettings(){
    <textarea id="mateText" rows="7" placeholder="*本人的名字&#10;同学甲&#10;同学乙"></textarea></label>
    <div class="row">${btn('matePasteImport',icon('check')+'导入粘贴的名单')}</div>
    ${pick}
-   <p class="note">奖励转盘奖项：${btn('editRewards',icon('edit')+'编辑奖项','subtle','parent')}</p>
-   <div class="row">${btn('library',icon('book')+'题库管理')}${btn('clearReports','清空战报记录','subtle')}${btn('lbClear','排行榜开启新赛季','subtle')}</div>
+   <div class="row">${btn('editRewards',icon('edit')+'编辑奖项','','parent')}</div>
+   <div class="row">${btn('library',icon('book')+'题库管理')}${btn('clearReports','清空战报记录')}${btn('lbClear','排行榜开启新赛季')}</div>
    <p class="note">题库、战报清空、排行榜重置都在这里操作，孩子在外面进不去。</p>
    <p class="note">当前版本 ${esc(window.__NOVA_VERSION__||'')}。</p>
    <div class="row">${btn('checkUpdate',icon('spark')+'检查更新')}<span id="updateStatus" class="note"></span></div>`,
