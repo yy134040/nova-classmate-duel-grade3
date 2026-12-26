@@ -280,7 +280,7 @@ function renderLeaderboardModal(keep = false) {
   const filter = `<div class="hkFilters"><input type="search" id="hkQuery" value="${esc(honorQuery)}" placeholder="${honorTab==='groups'?'查找队名':'查找姓名'}" aria-label="搜索榜单"><span>同分比胜场，再比少负，同战绩并列</span></div>`;
   const legend = `<div class="hkLegend">${HONOR_TIERS.slice().reverse().map(t => `<span class="hkTierPill tier-${t.id}">${t.ico}${t.name} ${t.min}+</span>`).join('')}</div>`;
   const foot = btn('lbExport', icon('download')+'导出榜单', 'subtle') +
-    btn('lbClear', '开启新赛季', 'subtle') + '<i class="fill"></i>' + btn('close', '返回');
+    '<i class="fill"></i>' + btn('close', '返回');
   const top = keep ? $('.hkList')?.scrollTop : 0;
   panel(icon('trophy')+'星穹荣耀总榜', banner+filter+podium+'<div id="hkRows"></div>'+legend, foot, { size:'wide', keep });
 
@@ -486,7 +486,7 @@ act.lbExport = () => {
   a.href=url; a.download=`星穹对决-S${stats.season}-荣耀总榜.json`; a.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
-act.lbClear = () => confirmBox('开启新赛季', '<p>将清空本赛季团队和个人榜单，保留分组名单和历史战报。请先导出需要保留的成绩。</p>', '确认清空', () => {
+act.lbClear = () => {const run=()=>confirmBox('开启新赛季', '<p>将清空本赛季团队和个人榜单，保留分组名单和历史战报。请先导出需要保留的成绩。</p>', '确认清空', () => {
   const previous=S.points;
   S.points = { season:S.points.season+1, matches:0, ids:S.points.ids };
   ensureClassroomMeta();
@@ -496,7 +496,7 @@ act.lbClear = () => confirmBox('开启新赛季', '<p>将清空本赛季团队�
     return say('新赛季未保存，已保留原榜单');
   }
   act.leaderboard();
-}, () => renderLeaderboardModal(), 'bad');
+}, () => renderLeaderboardModal(), 'bad');if(typeof parentGate==='function')parentGate(run);else run()};
 
 function focusGroup(index,field='gmems'){
   const input=$(`[data-${field}="${index}"]`);

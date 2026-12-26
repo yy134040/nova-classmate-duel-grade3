@@ -133,38 +133,7 @@ window.__NOVA_VERSION__=${JSON.stringify(version)};
 (function(){
  if(!/^https?:$/.test(location.protocol))return;
  if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js',{scope:'./'})}catch(e){}}
- var shown=false,lastCheck=0;
- function banner(remote){
-  if(shown)return;shown=true;
-  var bar=document.createElement('div');
-  bar.setAttribute('role','alert');
-  bar.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;display:flex;gap:12px;align-items:center;padding:12px 18px;border-radius:999px;background:#16224d;color:#fff;font-size:16px;box-shadow:0 8px 30px rgba(0,0,0,.45);border:1px solid #ffe6a4';
-  bar.innerHTML='<span>有新版本 '+remote+' 可以更新</span>';
-  var btn=document.createElement('button');
-  btn.textContent='一键更新';
-  btn.style.cssText='padding:8px 18px;border-radius:999px;border:0;background:#ffe6a4;color:#16224d;font-size:16px;font-weight:700;cursor:pointer';
-  btn.onclick=function(){
-   btn.disabled=true;btn.textContent='更新中…';
-   var done=function(){location.reload()};
-   var jobs=[];
-   if(window.caches)jobs.push(caches.keys().then(function(keys){return Promise.all(keys.map(function(k){return caches.delete(k)}))}));
-   if('serviceWorker' in navigator)jobs.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.unregister()}))}));
-   Promise.all(jobs).then(done,done);
-  };
-  var later=document.createElement('button');
-  later.textContent='稍后';
-  later.style.cssText='padding:8px 10px;border:0;background:transparent;color:#cdd7ff;font-size:15px;cursor:pointer';
-  later.onclick=function(){bar.remove();shown=false};
-  bar.appendChild(btn);bar.appendChild(later);document.body.appendChild(bar);
- }
- function check(){
-  var now=Date.now();if(now-lastCheck<60000)return;lastCheck=now;
-  fetch('version.json?t='+now,{cache:'no-store'}).then(function(r){return r.ok?r.json():null}).then(function(v){
-   if(v&&v.version&&v.version!==window.__NOVA_VERSION__)banner(v.version);
-  }).catch(function(){});
- }
- window.addEventListener('load',check);
- document.addEventListener('visibilitychange',function(){if(!document.hidden)check()});
+ // 更新改为家长在「家长设置」里手动检查，首页不再自动弹出。
 })();
 </script>`;
 const dom=`<div id="landscape" aria-hidden="true"></div><div id="stars" aria-hidden="true"></div><main id="app"></main><canvas id="effects" aria-hidden="true"></canvas>

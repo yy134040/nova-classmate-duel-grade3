@@ -21,7 +21,7 @@ function saveFinishedReport(report,draw){
  S.history.unshift(report);S.history.length=Math.min(S.history.length,30);recordLeaderboard(report);save();showResult(report,draw);
 }
 function resultPrizes(r,winner=outcome(r)){
- return btn('drawReward',icon('spark')+'家长奖励转盘','primary'); // 家长奖励转盘入口
+ return btn('drawReward',icon('spark')+'奖励转盘','primary'); // 奖励转盘入口
  if(!hasCompetitionActivity(r))return '';
  if(winner===-1||r.sides.length>2)return btn('drawReward','本局抽奖');
  const reward=btn('drawReward','抽奖励','primary'),penalty=btn('drawPenalty','抽惩罚');

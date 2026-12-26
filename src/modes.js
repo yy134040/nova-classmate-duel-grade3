@@ -9,12 +9,11 @@ function matchLabel(i){if(game?.voyage)return game.voyage.names[i]||'全班';if(
 function dock(inHall=false,inSeats=false){
  const r=S.rules,bank=deck();
  const item=(id,glyph,label,extra='')=>'<button type="button" data-do="'+id+'" '+extra+'>'+icon(glyph)+'<span>'+label+'</span></button>';
- const library=item('library','book','题库','aria-haspopup="dialog" title="'+(bank.id?'当前题库 · '+esc(bank.name)+'（'+bank.list.length+' 题）':'请选择题库')+'"');
  const more=item('classTools','layers','课堂工具','aria-haspopup="dialog"');
- if(inHall)return '<div class="dock hallDock">'+library+item('rules','gear','对局设置')+
-  item('history','trophy','战绩战报')+item('luckyHub','spark','家长奖励转盘')+item('parentSettings','people','家长设置')+'</div>';
+ if(inHall)return '<div class="dock hallDock">'+item('rules','gear','对局设置')+
+  item('history','trophy','战绩战报')+item('luckyHub','spark','奖励转盘')+item('parentSettings','people','家长设置')+'</div>';
  const count=mode==='pairs'?`每人 ${questionCount()} 对`:mode==='rush'||mode==='randomOne'?`共 ${questionCount()} 题`:`每${['random','multi','solo'].includes(mode)||useIndividuals()?'人':'队'} ${questionCount()} 题`;
- return '<div class="dock">'+library+
+ return '<div class="dock">'+
   item('rules','gear','对局设置<b>'+count+' · '+(r.timer?r.timer+' 秒':'不限时')+'</b>')+
   item('leaderboard','trophy','排行榜')+'</div>';
 }
@@ -29,7 +28,7 @@ function hallHeader(){
  const link=(id,glyph,title)=>btn(id,icon(glyph)+'<span>'+title+'</span>','hallShortcut','','aria-label="'+title+'" title="'+title+'"');
  return '<header class="topbar hallHeader"><div class="hallActions">'+backBtn('cover','返回封面')+
   btn('help',icon('help')+'<span>玩法说明</span>','toolbar-btn helpbtn','','aria-label="玩法说明" title="玩法说明"')+'</div>'+
-  '<div class="hallCenter">'+link('leaderboard','trophy','排行榜')+ornament('选择模式')+link('parentSettings','people','家长设置')+'</div>'+toolsBar(false)+'</header>';
+  '<div class="hallCenter">'+link('leaderboard','trophy','排行榜')+ornament('选择模式')+'</div>'+toolsBar(false)+'</header>';
 }
 function backBtn(what='hall',text='模式大厅'){return btn(what,icon('back')+`<span>${text}</span>`,'toolbar-btn backBtn','',`aria-label="${text}"`)}
 const hallArt={duo:['nova03','nova00'],flags:'nova25',classic:'nova00',random:'nova10',rush:'nova05',tug:'nova17',solo:SOLO_BOSS,multi:['nova06','nova16','nova08'],pairs:'nova21',grid:'nova18',chaos:'nova20'};
@@ -125,5 +124,5 @@ function modeHint(){
 }
 function explain(){
  const list=['cover','modes'].includes(screen)?[duoMode,...modes.filter(m=>['solo','classic','rush','tug','pairs'].includes(m.id))]:[activeMode()];
- panel(icon('help')+'玩法说明',`<div class="prose guide"><h3>选好玩法，选择英雄</h3><p>左边是你，右边是班里的一位 AI 同学（每局换一位，抽完一轮再重新洗牌）。点头像选你的英雄，锁定后开始答题。答对三题放大招，答错不扣分。</p>${list.map(m=>`<h3>${m.name}</h3><p>${m.rule}</p>`).join('')}<h3>家长提示</h3><p>在模式大厅点「家长设置」导入班级名单（只存在本机）；点「题库」切换语文、数学、英语或全科挑战；在「对局设置」改题数和时间。战绩战报里可以看错题、重练错题。</p></div>`,btn('close','明白了','primary'));
+ panel(icon('help')+'玩法说明',`<div class="prose guide"><h3>选好玩法，选择英雄</h3><p>左边是你，右边是班里的一位 AI 同学（每局换一位，抽完一轮再重新洗牌）。点头像选你的英雄，锁定后开始答题。答对三题放大招，答错不扣分。</p>${list.map(m=>`<h3>${m.name}</h3><p>${m.rule}</p>`).join('')}<h3>家长提示</h3><p>在模式大厅点「家长设置」导入班级名单（只存在本机）；题库切换/管理在「家长设置」里（需家长密码）；在「对局设置」改题数和时间。战绩战报里可以看错题、重练错题。</p></div>`,btn('close','明白了','primary'));
 }

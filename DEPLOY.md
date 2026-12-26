@@ -21,7 +21,7 @@ GitHub Pages（从分支根目录发布）。所有引用都是相对路径，�
 
 1. 改 `package.json` 与 `desktop/package.json` 的 `version`（两处必须一致，build 会校验）。
 2. 重新执行上面第 2、3 步，推送 dist。
-3. 设备联网打开时会自动比对 `version.json`，有新版弹出「一键更新」；
+3. 更新在游戏「家长设置」（需输家长密码）里点「检查更新」手动比对 `version.json`，有新版点「一键更新」；首页不自动弹出；
    点击清缓存刷新。名单和战绩存在 localStorage，不受更新影响。
 
 ## 家长导入名单（每台设备一次）

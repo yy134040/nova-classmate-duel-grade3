@@ -106,7 +106,7 @@ function startLuckyDraw(kind, report = null, fromRank = false) {
   if (luckyState.spinning) return;
   luckyState.fromRank = fromRank;
   luckyState.history = [];
-  // 家长奖励转盘：抽取对象固定为孩子本人，不再按学号/班级抽人。
+  // 奖励转盘：抽取对象固定为孩子本人，不再按学号/班级抽人。
   const name = (typeof mateSelfName==='function' && mateSelfName()) || '我';
   luckyState.sources = [{id:'child',label:'家长奖励',bucket:null,
     candidates:[name],people:new Map([[name,{name,bucket:null}]])}];
@@ -225,9 +225,9 @@ function openLuckyDraw(kind, keep = false) {
     <div class="rwPicker"><span>给 <b>${esc(luckyState.target||'我')}</b> 的奖励，抽中后由家长兑现</span></div>
   </div>`;
 
-  panel(icon('spark') + '家长奖励转盘',
+  panel(icon('spark') + '奖励转盘',
     topBar + buildWheelHtml(S.rewards[luckyState.kind], isWin) + `<div class="rwHist" id="rwHist">${luckyHistory()}</div>`,
-    btn('editRewards', icon('edit') + '家长编辑奖项', 'subtle') + '<i class="fill"></i>' +
+    '<i class="fill"></i>' +
     '<span id="rwWho" class="rwWho">'+esc(luckyTargetLabel())+'</span>' + btn('spinLuckyWheel', '开始抽取', 'primary') + (luckyState.fromRank?btn('close','返回总榜'):''),
     { size: 'wide rwWindow' + (isWin ? '' : ' rwPenalty'), keep, close: () => { cancelLuckySpin(); if(typeof rally!=='undefined')rally.stop(); luckyState.award=null; if(luckyState.fromRank)renderLeaderboardModal();else dismiss(); } });
 
@@ -390,14 +390,14 @@ act.editRewards = from => {
   if(typeof rally!=='undefined')rally.stop();
   luckyState.award=null;
   ensureRewards();
-  panel(icon('edit') + '家长编辑奖项',
+  panel(icon('edit') + '编辑奖项',
     `<p class="note">每行一项，空行会自动跳过。重复填写可增加抽中概率。奖项只保存在这台设备里，不上传。转盘界面可选择公开奖池，或抽中后再揭晓。</p>
-    <div class="rwEditor"${from==='bomb'?' data-from="bomb"':''}>
+    <div class="rwEditor" data-from="${esc(from||'')}">
       <label>奖励<textarea id="rwWinText" rows="8">${esc(S.rewards.win.join('\n'))}</textarea></label>
       <label>趣味挑战<textarea id="rwLoseText" rows="8">${esc(S.rewards.lose.join('\n'))}</textarea></label>
     </div>`,
     btn('resetRewards', '恢复默认', 'subtle') + '<i class="fill"></i>' + btn('close', '取消') + btn('saveRewards', '保存', 'primary'),
-    { size: 'wide rwWindow', close: () => from==='bomb'?dismiss():openLuckyDraw(luckyState.kind) });
+    { size: 'wide rwWindow', close: () => from==='bomb'?dismiss():from==='parent'?parentSettings():openLuckyDraw(luckyState.kind) });
 };
 
 act.resetRewards = () => {
@@ -417,6 +417,7 @@ act.saveRewards = () => {
     S.rewards = previous;
     return say('本次修改未保存，请检查本机存储空间。');
   }
-  if($('.rwEditor')?.dataset?.from==='bomb'){dismiss();bombLobby()}else openLuckyDraw(luckyState.kind);
+  const from=$('.rwEditor')?.dataset?.from;
+  if(from==='bomb'){dismiss();bombLobby()}else if(from==='parent')parentSettings();else openLuckyDraw(luckyState.kind);
   say('奖项已保存');
 };

@@ -34,12 +34,12 @@ function changeQuestion(d,i,row,subject){
 let openedDeck,undoBank=null,bankScroll=0,tableScroll=0,checkedRows=null;
 function resetPage(){checkedRows=null;pageNo=tableScroll=0;search=''}
 function leaveLibrary(){
- stopVoice();undoBank=null;
+ stopVoice();undoBank=null;if(typeof parentLock==='function')parentLock();
  if(screen==='prep')return refreshSetup();
  if(!deck().id)return hall();
  if(openedDeck!==deck())refreshSetup();else dismiss();
 }
-act.library=()=>{openedDeck=viewed=deck();undoBank=null;bankScroll=0;resetPage();library()};
+act.library=()=>{const open=()=>{openedDeck=viewed=deck();undoBank=null;bankScroll=0;resetPage();library()};if(typeof parentGate==='function')parentGate(open);else open()};
 act.useDeck=()=>{
  if(!viewed.id)return;
  const changed=S.current!==viewed.id;

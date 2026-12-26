@@ -126,9 +126,13 @@ function parentSettings(){
    <textarea id="mateText" rows="7" placeholder="*本人的名字&#10;同学甲&#10;同学乙"></textarea></label>
    <div class="row">${btn('matePasteImport',icon('check')+'导入粘贴的名单')}</div>
    ${pick}
-   <p class="note">当前版本 ${esc(window.__NOVA_VERSION__||'')}。题库在「题库」里管理。</p>`,
+   <p class="note">奖励转盘奖项：${btn('editRewards',icon('edit')+'编辑奖项','subtle','parent')}</p>
+   <div class="row">${btn('library',icon('book')+'题库管理')}${btn('clearReports','清空战报记录','subtle')}${btn('lbClear','排行榜开启新赛季','subtle')}</div>
+   <p class="note">题库、战报清空、排行榜重置都在这里操作，孩子在外面进不去。</p>
+   <p class="note">当前版本 ${esc(window.__NOVA_VERSION__||'')}。</p>
+   <div class="row">${btn('checkUpdate',icon('spark')+'检查更新')}<span id="updateStatus" class="note"></span></div>`,
   (data.students.length?btn('mateClear','清除名单','bad'):'')+'<i class="fill"></i>'+btn('close','关闭','primary'),
-  {size:'wide'});
+  {size:'wide',close:()=>{parentUnlocked=false;dismiss()}});
  const file=$('#mateFile');
  file.onchange=async()=>{
   const f=file.files[0];file.value='';
@@ -140,7 +144,59 @@ function parentSettings(){
   }catch(e){say('导入失败：'+e.message,4500)}
  };
 }
-act.parentSettings=parentSettings;
+// ---- 家长密码门：防孩子误入（非真安全）。输入只显示横线，绝不显示数字。 ----
+let parentUnlocked=false,parentPin='',parentPending=null;
+function parentGate(after){if(parentUnlocked)return after();parentPending=after;parentPinPanel()}
+function parentLock(){parentUnlocked=false;parentPending=null}
+const PARENT_PIN='4040';
+function parentPinPanel(){
+ parentPin='';
+ const slots=[0,1,2,3].map(i=>`<i class="pinSlot" data-i="${i}"></i>`).join('');
+ const keys=['1','2','3','4','5','6','7','8','9','cancel','0','del'].map(k=>
+  k==='cancel'?btn('close','取消','pinKey'):btn('parentPinKey',k==='del'?'删除':k,'pinKey',k)).join('');
+ panel(icon('people')+'家长设置',
+  `<p class="note pinNote">请输入家长密码</p><div class="pinSlots" id="pinSlots" aria-label="密码输入">${slots}</div><div class="pinPad">${keys}</div>`,
+  '',{size:'small'});
+}
+function parentPinRender(){
+ const box=$('#pinSlots');if(!box)return;
+ box.querySelectorAll('.pinSlot').forEach((el,i)=>el.classList.toggle('filled',i<parentPin.length));
+}
+act.parentPinKey=v=>{
+ if(v==='del'){parentPin=parentPin.slice(0,-1);parentPinRender();return}
+ if(!/^\d$/.test(v)||parentPin.length>=4)return;
+ parentPin+=v;parentPinRender();
+ if(parentPin.length<4)return;
+ if(parentPin===PARENT_PIN){parentUnlocked=true;parentPin='';const after=parentPending;parentPending=null;(after||parentSettings)();return}
+ const box=$('#pinSlots');
+ box?.classList.add('pinShake');
+ say('密码不对，再试一次');
+ setTimeout(()=>{parentPin='';box?.classList.remove('pinShake');parentPinRender()},500);
+};
+act.parentSettings=()=>parentGate(parentSettings);
+// ---- 手动检查更新（家长设置内触发，首页不自动弹） ----
+act.checkUpdate=async()=>{
+ const status=$('#updateStatus');
+ const set=t=>{if(status)status.textContent=t};
+ if(!navigator.onLine)return set('当前离线，无法检查更新');
+ set('正在检查…');
+ try{
+  const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});
+  if(!r.ok)throw Error(r.status);
+  const v=await r.json();
+  if(v&&v.version&&v.version!==window.__NOVA_VERSION__){
+   status.innerHTML='有新版本 '+esc(v.version)+' '+btn('doUpdate','一键更新','primary');
+  }else set('已是最新版本');
+ }catch{set('检查失败，请确认联网后重试')}
+};
+act.doUpdate=async()=>{
+ say('更新中…');
+ const jobs=[];
+ if(window.caches)jobs.push(caches.keys().then(keys=>Promise.all(keys.map(k=>caches.delete(k)))));
+ if('serviceWorker' in navigator)jobs.push(navigator.serviceWorker.getRegistrations().then(rs=>Promise.all(rs.map(r=>r.unregister()))));
+ await Promise.allSettled(jobs);
+ location.reload();
+};
 act.mateImportFile=()=>$('#mateFile')?.click();
 act.matePasteImport=()=>{
  try{
