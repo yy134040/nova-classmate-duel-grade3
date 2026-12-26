@@ -99,13 +99,14 @@ act.restoreBank=id=>{
 function subjectIcon(d){
  if(!baseDeck(d.id))return 'folder';
  if(d.id.startsWith('en'))return 'letter';
+ if(d.name.includes('九九乘法表'))return 'math';
  return {mix:'layers',math:'math',sub0:'book',sub1:'math',sub2:'letter'}[d.id]||'book';
 }
 function library(){
  delete act.saveQuestion;
  const list=decks(),empty=!viewed.id;
  const labels=d=>baseDeck(d.id)?isBuilt(d)?'内置':'已修改':'自建';
- const options=list.map(d=>`<option value="${esc(d.id)}" ${d.id===viewed.id?'selected':''}>${d.id===S.current?'✓ ':''}${esc(d.name)}（${d.list.length} 题）</option>`).join('');
+ const options=list.map(d=>`<option value="${esc(d.id)}" ${d.id===viewed.id?'selected':''}>${esc(d.name)}（${d.list.length} 题）</option>`).join('');
  const menu=list.map(d=>`<button type="button" class="bankLink" data-do="topic" data-v="${esc(d.id)}" aria-pressed="${viewed.id===d.id}">
  ${icon(subjectIcon(d))}<span><strong>${esc(d.name)}</strong><small>${labels(d)} · ${d.list.length} 题${d.id===S.current?'<b>'+icon('check')+'使用中</b>':''}</small></span></button>`).join('');
  const shelf=`<aside class="shelf"><div class="shelfHeading">全部题库 <span>${list.length}</span></div>${bankViewport(menu)}
@@ -165,7 +166,7 @@ function displayRows(top=0){
   const options=[b,c,d].filter(Boolean).map(value=>`<span>${typeset(value)}</span>`);
   return `<tr>
  <td>${i+1}</td><td>${typeset(w)}${viewed.list[i][6]||viewed.list[i][7]?`<small>${esc(viewed.list[i][6]||"单选题")}　${esc(viewed.list[i][7])}</small>`:""}${typeof clipIndex!=='undefined'&&clipIndex.has(norm(w))?ib('sayWord','sound','朗读 '+w,i,'xs subtle'):''}</td>
- <td>${typeset(m)}${n?`<small>${typeset(n)}</small>`:''}</td><td class="distractors">${options.join('<i> / </i>')||(isSequence(viewed.list[i][6])?'<em>无</em>':'<em>自动生成</em>')}</td>
+ <td>${typeset(viewed.list[i][6]==='随机计算'?'每次随机生成':m)}${n?`<small>${typeset(n)}</small>`:''}</td><td class="distractors">${options.join('<i> / </i>')||(isSequence(viewed.list[i][6])?'<em>无</em>':'<em>自动生成</em>')}</td>
  <td>${checkedRows?`<label class="checkRow"><input type="checkbox" data-row="${i}" aria-label="选择第 ${i+1} 题" ${checkedRows.has(i)?'checked':''}>第 ${i+1} 题</label>`:`<div class="questionLinks">${ib('editQuestion','edit','编辑第 '+(i+1)+' 题',i,'sm subtle')}${ib('removeQuestion','trash','删除第 '+(i+1)+' 题',i,'sm subtle dangerLink')}</div>`}</td></tr>`;
  }).join('')||`<tr><td colspan="5" class="centerText">${icon('find')}没有匹配的题目${btn('clearSearch','清空搜索','sm subtle')}</td></tr>`;
  if(checkedRows)bindRowSelection();

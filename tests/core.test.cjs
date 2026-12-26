@@ -158,7 +158,7 @@ test('Question pagination is bounded and keeps the current page, its neighbours 
  }
 });
 test('Library uses known subject icons for the built-ins and a generic one for user banks',()=>{
- assert.deepEqual(json(units.map(api.subjectIcon)),['layers','book','math','letter','letter']);
+ assert.deepEqual(json(units.map(api.subjectIcon)),['layers','book','math','letter','math','letter']);
  assert.equal(api.subjectIcon({id:'new-bank'}),'folder');
 });
 
@@ -218,10 +218,10 @@ test('Music stays embedded and leaves room for answers and spoken words',()=>{
  assert.ok(api.musicLevel('arena',false)>api.musicLevel('arena',true));
  assert.ok(api.musicLevel('arena',true)>0);
 });
-test('714 distinct real questions in mixed play',()=>{
+test('922 distinct real questions, 892 in mixed play (九九专项不进全科)',()=>{
  const all=units.slice(1).flatMap(d=>d.list.map(r=>norm(r[0])));
- assert.equal(all.length,714);assert.equal(new Set(all).size,all.length);
- assert.equal(units[0].list.length,714);assert.equal(new Set(units[0].subjects).size,3);
+ assert.equal(all.length,922);assert.equal(new Set(all).size,all.length);
+ assert.equal(units[0].list.length,892);assert.equal(new Set(units[0].subjects).size,3);
  assert.equal(clips.length,234);assert.ok(clipIndex.size<=clips.length);
  for(const d of units){
   const parsed=prepareRows(d.list);assert.equal(parsed.skipped,0);assert.equal(parsed.list.length,d.list.length);
@@ -388,7 +388,9 @@ test('Matching deals unique cards, shares short decks fairly and avoids trivial 
   assert.equal(waves,Math.ceil(n/4));
  }
  for(const d of units)for(const size of [1,2,3,4]){
-  const count=questionCount(d,{goal:8},'pairs'),hands=api.drawPairs(d,count,size);
+  const count=questionCount(d,{goal:8},'pairs');
+  if(!count){assert.ok(d.name.includes('九九乘法表'),d.name+' 消消乐题池为空');continue}
+  const hands=api.drawPairs(d,count,size);
   assert.equal(hands.length,size);
   for(const h of hands){
    assert.equal(h.length,count);

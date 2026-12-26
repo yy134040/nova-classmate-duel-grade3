@@ -23,8 +23,171 @@ function spareTiles(kind,answer,options){
  return left;
 }
 const validNumber=s=>s.length<=14&&/^-?(?:\d+(?:\.\d*)?|\.\d+)$/.test(s);
+// 随机计算：题库行只存规格码（row[1]），出题时现场生成数字，刷再多遍也不重样。
+// 生成结果是普通单选题，AI 作答、战报、判分都走原有路径；消消乐按 kind 排除。
+const randomSpecs=['mul9','div9','mulMissing','koujue','add3','sub3','mixedMulAdd','mixedDivSub','paren','decimalAdd','unitConvert','money','weekday'];
+function ri(min,max){return min+Math.floor(Math.random()*(max-min+1))}
+function pickOne(list){return list[Math.floor(Math.random()*list.length)]}
+function cnNum(n){
+ const digit='零一二三四五六七八九';
+ if(n<10)return digit[n];
+ const tens=Math.floor(n/10),ones=n%10;
+ return (tens>1?digit[tens]:'')+'十'+(ones?digit[ones]:'');
+}
+// 从候选错答里挑 3 个与答案互异、非负的；不够时用答案附近的数补齐。
+function wrongNums(answer,candidates){
+ const out=[];
+ for(const value of candidates){
+  const n=Math.round(value*100)/100;
+  if(Number.isFinite(n)&&n>=0&&n!==answer&&!out.includes(n))out.push(n);
+  if(out.length===3)return out;
+ }
+ for(const step of [1,-1,2,10,-10,3,20,100]){
+  const n=Math.round((answer+step)*100)/100;
+  if(n>=0&&n!==answer&&!out.includes(n))out.push(n);
+  if(out.length===3)return out;
+ }
+ return out;
+}
+const trimNum=n=>String(Math.round(n*100)/100);
+function randomMath(spec){
+ const hard=[[6,7],[7,8],[7,9],[8,9],[6,8],[6,9],[7,7],[8,8],[6,6],[9,9]];
+ const pair=()=>Math.random()<0.45?shuffle([...pickOne(hard)]):[ri(2,9),ri(2,9)];
+ if(spec==='div9'){
+  const b=ri(2,9),q=ri(2,9),a=b*q;
+  return {prompt:`口算：${a}÷${b}=（　）`,answer:String(q),wrong:wrongNums(q,[q+1,q-1,q+2,b===q?q+3:q-2]).map(String),
+   note:`【随机计算·表内除法】想口诀：${cnNum(Math.min(b,q))}${cnNum(Math.max(b,q))}${a<10?'得':''}${cnNum(a)}，所以 ${a}÷${b}=${q}。`};
+ }
+ if(spec==='mulMissing'){
+  const a=ri(2,9),x=ri(2,9),left=Math.random()<0.5;
+  return {prompt:left?`填空：（　）×${a}=${a*x}，括号里填____。`:`填空：${a}×（　）=${a*x}，括号里填____。`,
+   answer:String(x),wrong:wrongNums(x,[x+1,x-1,x+2]).map(String),
+   note:`【随机计算·乘除互逆】${a*x}÷${a}=${x}，所以括号里填 ${x}。`};
+ }
+ if(spec==='koujue'){
+  let a,b;
+  if(Math.random()<0.15){a=1;b=ri(2,9)}
+  else{[a,b]=pair();if(a>b)[a,b]=[b,a]}
+  const product=a*b,result=product<10?'得'+cnNum(product):cnNum(product);
+  if(Math.random()<0.35&&a>1){
+   const wrong=[b-1,b+1,b+2].filter(v=>v>=1&&v<=9&&v!==b).map(cnNum);
+   for(const v of ['六','七','八','九','五'])if(wrong.length<3&&v!==cnNum(b)&&!wrong.includes(v))wrong.push(v);
+   return {prompt:`乘法口诀：${cnNum(a)}（　）${result}`,answer:cnNum(b),wrong: wrong.slice(0,3),
+    note:`【随机计算·九九乘法表】口诀是「${cnNum(a)}${cnNum(b)}${result}」，${a}×${b}=${product}。`};
+  }
+  const wrong=(a===1?[b+1,b-1,b+2]:[(a+1)*b,a*(b+1),(a-1)*b,product+1])
+   .filter(v=>v>0&&v!==product).map(v=>v<10?'得'+cnNum(v):cnNum(v));
+  return {prompt:`乘法口诀：${cnNum(a)}${cnNum(b)}（　）`,answer:result,wrong:[...new Set(wrong)].slice(0,3),
+   note:`【随机计算·九九乘法表】${a}×${b}=${product}，口诀是「${cnNum(a)}${cnNum(b)}${result}」。`};
+ }
+ if(spec==='add3'){
+  let a=ri(125,780),b=ri(115,780);
+  if(a+b>1000)b=1000-a-ri(0,60);
+  const sum=a+b;
+  return {prompt:`计算：${a}+${b}=（　）`,answer:String(sum),wrong:wrongNums(sum,[sum+10,sum-10,sum+100,sum-100,sum+1]).map(String),
+   note:`【随机计算·三位数加法】相同数位对齐，从个位加起，满十向前一位进 1：${a}+${b}=${sum}。`};
+ }
+ if(spec==='sub3'){
+  const a=ri(320,980),b=ri(115,a-60),diff=a-b;
+  return {prompt:`计算：${a}-${b}=（　）`,answer:String(diff),wrong:wrongNums(diff,[diff+10,diff-10,diff+100,diff-100,diff+1]).map(String),
+   note:`【随机计算·三位数减法】相同数位对齐，从个位减起，不够减向前一位借 1：${a}-${b}=${diff}。`};
+ }
+ if(spec==='mixedMulAdd'){
+  const [b,c]=pair(),a=ri(6,68),form=ri(0,2);
+  if(form===0)return {prompt:`计算：${a}+${b}×${c}=（　）`,answer:String(a+b*c),
+   wrong:wrongNums(a+b*c,[(a+b)*c,a+b*c+10,a+b*c-10,a+b+c]).map(String),
+   note:`【随机计算·混合运算】先算乘法 ${b}×${c}=${b*c}，再算 ${a}+${b*c}=${a+b*c}。`};
+  if(form===1)return {prompt:`计算：${b}×${c}+${a}=（　）`,answer:String(b*c+a),
+   wrong:wrongNums(b*c+a,[b*(c+a),b*c+a+10,b*c+a-10]).map(String),
+   note:`【随机计算·混合运算】先算乘法 ${b}×${c}=${b*c}，再算 ${b*c}+${a}=${b*c+a}。`};
+  const sub=ri(3,Math.min(40,b*c-2));
+  return {prompt:`计算：${b}×${c}-${sub}=（　）`,answer:String(b*c-sub),
+   wrong:wrongNums(b*c-sub,[b*(c-sub>0?c-sub:c+1),b*c-sub+10,b*c-sub-10]).map(String),
+   note:`【随机计算·混合运算】先算乘法 ${b}×${c}=${b*c}，再算 ${b*c}-${sub}=${b*c-sub}。`};
+ }
+ if(spec==='mixedDivSub'){
+  const b=ri(2,9),q=ri(3,12),a=b*q,form=ri(0,2);
+  if(form===0){const c=ri(4,48);return {prompt:`计算：${a}÷${b}+${c}=（　）`,answer:String(q+c),
+   wrong:wrongNums(q+c,[q+c+10,q+c-10,a+b+c]).map(String),
+   note:`【随机计算·混合运算】先算除法 ${a}÷${b}=${q}，再算 ${q}+${c}=${q+c}。`}}
+  if(form===1){const c=ri(2,q-1);return {prompt:`计算：${a}÷${b}-${c}=（　）`,answer:String(q-c),
+   wrong:wrongNums(q-c,[q-c+10,q+c,q-c+1]).map(String),
+   note:`【随机计算·混合运算】先算除法 ${a}÷${b}=${q}，再算 ${q}-${c}=${q-c}。`}}
+  const c=q+ri(6,60);
+  return {prompt:`计算：${c}-${a}÷${b}=（　）`,answer:String(c-q),
+   wrong:wrongNums(c-q,[c-q+10,c-q-10,Math.round((c-a)/b)]).map(String),
+   note:`【随机计算·混合运算】先算除法 ${a}÷${b}=${q}，再算 ${c}-${q}=${c-q}。`};
+ }
+ if(spec==='paren'){
+  if(Math.random()<0.55){
+   const c=ri(2,9),q=ri(3,14),b=ri(6,72),a=b+c*q;
+   return {prompt:`计算：（${a}-${b}）÷${c}=（　）`,answer:String(q),
+    wrong:wrongNums(q,[q+1,q-1,q+2,q+10]).map(String),
+    note:`【随机计算·带括号的混合运算】先算括号里 ${a}-${b}=${c*q}，再算 ${c*q}÷${c}=${q}。`};
+  }
+  const a=ri(14,86),b=ri(12,86),c=ri(2,6),sum=a+b;
+  return {prompt:`计算：（${a}+${b}）×${c}=（　）`,answer:String(sum*c),
+   wrong:wrongNums(sum*c,[a+b*c,sum*c+10,sum*c-10,sum*(c+1)]).map(String),
+   note:`【随机计算·带括号的混合运算】先算括号里 ${a}+${b}=${sum}，再算 ${sum}×${c}=${sum*c}。`};
+ }
+ if(spec==='decimalAdd'){
+  const two=Math.random()<0.25,unit=two?100:10;
+  let x=ri(unit/10,9*unit+9*(unit/10)),y=ri(unit/10,6*unit+9*(unit/10));
+  const add=Math.random()<0.5;
+  if(!add&&y>x)[x,y]=[y,x];
+  const result=add?x+y:x-y,fx=trimNum(x/unit),fy=trimNum(y/unit),fr=trimNum(result/unit);
+  return {prompt:`计算：${fx}${add?'+':'-'}${fy}=（　）`,answer:fr,
+   wrong:wrongNums(result/unit,[result/unit+1/unit,result/unit-1/unit,result/unit+1,result/unit+2/unit]).map(trimNum),
+   note:`【随机计算·小数加减】小数点对齐再算：${fx}${add?'+':'-'}${fy}=${fr}。`};
+ }
+ if(spec==='unitConvert'){
+  const [big,small,rate]=pickOne([['分米','厘米',10],['厘米','毫米',10],['米','分米',10],['米','厘米',100],['千米','米',1000],['千克','克',1000]]);
+  const n=ri(2,9);
+  if(Math.random()<0.5)return {prompt:`${n}${big}=（　）${small}`,answer:String(n*rate),
+   wrong:wrongNums(n*rate,[n*rate*10,n*rate/10,n*(rate+10)]).map(String),
+   note:`【随机计算·单位换算】1${big}=${rate}${small}，${n}${big}=${n*rate}${small}。`};
+  return {prompt:`${n*rate}${small}=（　）${big}`,answer:String(n),
+   wrong:wrongNums(n,[n*10,n+1,n+10]).map(String),
+   note:`【随机计算·单位换算】${rate}${small}=1${big}，${n*rate}${small}=${n}${big}。`};
+ }
+ if(spec==='money'){
+  const form=ri(0,2);
+  if(form===0){
+   const yuan=ri(1,18),jiao=ri(1,9),total=yuan*10+jiao;
+   return {prompt:`${yuan}元${jiao}角用小数表示是（　）元。`,answer:trimNum(total/10)+'元',
+    wrong:wrongNums(total/10,[yuan+jiao/100,total/10+1,total/10+0.1]).map(v=>trimNum(v)+'元'),
+    note:`【随机计算·认识小数】${jiao}角是 0.${jiao} 元，${yuan}元${jiao}角=${trimNum(total/10)}元。`};
+  }
+  if(form===1){
+   const yuan=ri(1,15),jiao=ri(1,9),total=yuan*10+jiao;
+   return {prompt:`${trimNum(total/10)}元=（　）角`,answer:total+'角',
+    wrong:wrongNums(total,[yuan+jiao,total+10,total-10]).map(v=>v+'角'),
+    note:`【随机计算·认识小数】1元=10角，${trimNum(total/10)}元=${total}角。`};
+  }
+  const pay=pickOne([5,10,20]),price=ri(11,pay*10-1),back=pay*10-price;
+  return {prompt:`付${pay}元买一本${trimNum(price/10)}元的练习本，应找回（　）。`,answer:trimNum(back/10)+'元',
+   wrong:wrongNums(back/10,[back/10+1,back/10-0.1,back/10+0.1]).map(v=>trimNum(v)+'元'),
+   note:`【随机计算·小数减法】${pay}-${trimNum(price/10)}=${trimNum(back/10)}，应找回 ${trimNum(back/10)} 元。`};
+ }
+ if(spec==='weekday'){
+  const names=['一','二','三','四','五','六','日'],start=ri(0,6),gap=pickOne([1,2,3,6,7,8,13,14,15,21]);
+  const end=(start+gap)%7;
+  return {prompt:`今天是星期${names[start]}，再过${gap}天是星期几？`,answer:'星期'+names[end],
+   wrong:[1,2,6].map(step=>'星期'+names[(end+step)%7]),
+   note:`【随机计算·年月日】一星期有 7 天，${gap}天${gap%7?`是 ${Math.floor(gap/7)} 个星期又 ${gap%7} 天`:'正好是整星期'}，所以是星期${names[end]}。`};
+ }
+ const [a,b]=pair();
+ return {prompt:`口算：${a}×${b}=（　）`,answer:String(a*b),
+  wrong:wrongNums(a*b,[(a+1)*b,a*(b+1),(a-1)*b,a*b+1]).map(String),
+  note:`【随机计算·表内乘法】想口诀：${cnNum(Math.min(a,b))}${cnNum(Math.max(a,b))}${a*b<10?'得':''}${cnNum(a*b)}，${a}×${b}=${a*b}。`};
+}
 function mixedQuestion([prompt,answer,b,c,d,note,kind,pic],tag){
  const base={prompt,answer,note,kind,tag,pic};
+ if(kind==='随机计算'){
+  // 规格码不认识时退回表内乘法，绝不把规格码当答案出题。
+  const made=randomMath(randomSpecs.includes(answer)?answer:'mul9');
+  return {prompt:made.prompt,answer:made.answer,note:made.note,kind:'单选题',tag,options:shuffle([made.answer,...made.wrong])};
+ }
  if(kind==='整题截图')return {...base,options:['A','B','C','D']};
  if(kind==='判断题')return {...base,options:['对','错']};
  if(kind==='数字填空')return {...base,options:[]};

@@ -2,13 +2,16 @@
 """把 banks/ 的三科题库集成进 src/questions.json 与 src/decks.json。
 
 输入（由题库子代理产出，位于 repo 上一级的 banks/）：
-  chinese.json / math.json / english.json : rows 数组
+  chinese.json / math.json / english.json / math99.json : rows 数组
       row = [题干, 正确答案, 干扰1, 干扰2, 干扰3, 解析]，row[6] 可为题型
-      （判断题/数字填空/多选题/排序题），row[7] 可为图片标识。
+      （判断题/数字填空/多选题/排序题/随机计算），row[7] 可为图片标识。
+      随机计算行的 row[1] 是规格码（见 RANDOM_SPECS，与 src/rich.js 一致），
+      出题时由游戏现场生成数字，干扰项留空。
   english-deck.json : 词卡数组 [[英文词, 中文义], ...]
 
 输出：
-  src/questions.json = [["语文 · 三上", rows], ["数学 · 三上", rows], ["英语 · 三上", rows]]
+  src/questions.json = [["语文 · 三上", rows], ["数学 · 三上", rows],
+                        ["英语 · 三上", rows], ["数学 · 九九乘法表", rows]]
   src/decks.json     = [["三上 · 单词卡", [[词, 义], ...]]]
 
 用法：
@@ -22,7 +25,11 @@ import pathlib
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-KINDS = {"", "判断题", "数字填空", "多选题", "排序题", "单词拼写", "整题截图"}
+KINDS = {"", "判断题", "数字填空", "多选题", "排序题", "单词拼写", "整题截图", "随机计算"}
+# 与 src/rich.js 的 randomSpecs 保持一致
+RANDOM_SPECS = {"mul9", "div9", "mulMissing", "koujue", "add3", "sub3",
+                "mixedMulAdd", "mixedDivSub", "paren", "decimalAdd",
+                "unitConvert", "money", "weekday"}
 
 
 def load(path):
@@ -48,6 +55,8 @@ def check_rows(rows, label):
             raise ValueError(f"{where}: 未知题型 {kind!r}")
         if kind in ("",) and not any(x.strip() for x in row[2:5]):
             raise ValueError(f"{where}: 单选题至少要有一个干扰项（或改题型）")
+        if kind == "随机计算" and answer not in RANDOM_SPECS:
+            raise ValueError(f"{where}: 随机计算规格码未知 {answer!r}")
         if kind == "判断题" and answer not in ("对", "错"):
             raise ValueError(f"{where}: 判断题正确答案应为 对/错")
         if prompt in seen:
@@ -75,6 +84,7 @@ def main():
         chinese = check_rows(load(banks / "chinese.json"), "语文")
         math = check_rows(load(banks / "math.json"), "数学")
         english = check_rows(load(banks / "english.json"), "英语")
+        math99 = check_rows(load(banks / "math99.json"), "九九乘法表")
         deck = check_deck(load(banks / "english-deck.json"))
     except FileNotFoundError as e:
         print(f"题库文件未就绪: {e.filename}", file=sys.stderr)
@@ -82,9 +92,10 @@ def main():
     except (ValueError, json.JSONDecodeError) as e:
         print(f"题库校验失败: {e}", file=sys.stderr)
         return 1
-    questions = [["语文 · 三上", chinese], ["数学 · 三上", math], ["英语 · 三上", english]]
+    questions = [["语文 · 三上", chinese], ["数学 · 三上", math],
+                 ["英语 · 三上", english], ["数学 · 九九乘法表", math99]]
     decks = [["三上 · 单词卡", deck]]
-    print(f"校验通过: 语文 {len(chinese)} / 数学 {len(math)} / 英语 {len(english)} / 词卡 {len(deck)}")
+    print(f"校验通过: 语文 {len(chinese)} / 数学 {len(math)} / 英语 {len(english)} / 九九乘法表 {len(math99)} / 词卡 {len(deck)}")
     if args.check:
         return 0
     (ROOT / "src/questions.json").write_text(json.dumps(questions, ensure_ascii=False, indent=1), encoding="utf-8")

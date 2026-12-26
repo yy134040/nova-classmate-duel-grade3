@@ -3,7 +3,8 @@ function makeUnits(){
  const fresh=(name,list,id,tag)=>({name,list,id,tag:tag||name.split(' ')[0]});
  const subs=groups.map(([name,list],i)=>fresh(name,list,`sub${i}`));
  const english=builtins.map(([name,list],i)=>fresh('英语 · '+name.split(' · ')[1],list,'en'+i,'英语'));
- const mixed=[...subs,...english];
+ // 九九乘法表是独立专项，不进全科挑战，避免口诀题在综合里重复加权。
+ const mixed=[...subs.filter(d=>!d.name.includes('九九乘法表')),...english];
  const mix=fresh('全科挑战',mixed.flatMap(d=>d.list),'mix','综合');
  mix.subjects=mixed.flatMap(d=>d.list.map(()=>d.tag));
  return [mix,...subs,...english];
@@ -73,9 +74,16 @@ function otherAnswers(rows,answer){
 function drawQuestions(d,goal,id='classic',size=partyCount()){
  const count=id==='randomOne'||id==='boss'||id==='bomb'||id==='flags'?1:id==='multi'?size:2,indices=idxList(count),q=indices.map(()=>[]);
  const packs=groupRows(d).map(({tag,list})=>({tag,list,used:0}));
+ const seenPrompts=new Set(d.list.filter(row=>row[6]!=='随机计算').map(row=>norm(row[0])));
  function make(row,tag,list){
   const [prompt,answer,b,c,e,note]=row;
-  if(row[6])return mixedQuestion(row,tag);
+  if(row[6]){
+   // 随机计算现场生成可能撞题干，重掷几次保证本局题目不重复。
+   let item=mixedQuestion(row,tag);
+   for(let tries=0;row[6]==='随机计算'&&seenPrompts.has(norm(item.prompt))&&tries<300;tries++)item=mixedQuestion(row,tag);
+   seenPrompts.add(norm(item.prompt));return item;
+  }
+  seenPrompts.add(norm(prompt));
   let wrong=[b,c,e].filter(Boolean);
   if(!wrong.length){
    wrong=otherAnswers(list,answer);if(!wrong.length)wrong=otherAnswers(d.list,answer);
