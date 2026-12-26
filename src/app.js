@@ -195,7 +195,8 @@ function updatePasswordLock(){
  else if(!current)tools.insertAdjacentHTML('afterbegin',ib('lockPage','padlock','立即锁定','','toolbar-btn pageLock'));
 }
 function passwordButton(){
- return btn('startupSettings',icon('padlock')+'<span>启动密码</span>','toolbar-btn passwordEntry','','title="启动密码" aria-label="启动密码"');
+ // 孩子版隐藏启动密码设置入口（代码保留，已开启设备的解锁流程不受影响）
+ return '';
 }
 function btn(doWhat,label,cls='',val='',attr=''){
  return `<button type="button" class="btn ${cls}" data-do="${doWhat}" data-v="${esc(val)}" ${attr}>${label}</button>`;

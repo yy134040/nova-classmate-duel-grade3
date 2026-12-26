@@ -112,3 +112,17 @@ test('mode hall cards uniform in landscape, portrait grid unchanged', () => {
   // 竖屏/窄屏保持原两列统一网格
   assert.match(css, /grid-template-columns:repeat\(2,minmax\(0,1fr\)\);grid-template-rows:repeat\(5,minmax\(0,1fr\)\)/);
 });
+
+test('startup password entry hidden, unlock flow retained', () => {
+  const app = src('app.js');
+  // passwordButton 不再渲染入口（对局设置/消消乐设置两处调用都拿到空串）
+  const fn = app.split('function passwordButton()')[1].split('\n}')[0];
+  assert.match(fn, /return '';/);
+  assert.doesNotMatch(fn, /btn\(/);
+  // 全源码无渲染启动密码按钮的地方
+  for (const f of fs.readdirSync(path.join(__dirname, '../src')).filter(n=>n.endsWith('.js')))
+    assert.doesNotMatch(src(f), /btn\('startupSettings'/, f);
+  // 已开启设备的解锁流程保留（代码不删）
+  assert.match(src('startup-screen.js'), /请输入启动密码/);
+  assert.match(app, /act\.lockPage/);
+});
