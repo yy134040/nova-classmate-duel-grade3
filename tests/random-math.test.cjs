@@ -7,9 +7,10 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const root=path.join(__dirname,'..');
 const read=name=>fs.readFileSync(path.join(root,'src',name),'utf8');
 const shuffle=arr=>{for(let i=arr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]]}return arr};
-const banks=path.join(root,'..','banks');
-const mathRows=JSON.parse(fs.readFileSync(path.join(banks,'math.json'),'utf8'));
-const rows99=JSON.parse(fs.readFileSync(path.join(banks,'math99.json'),'utf8'));
+// 读集成后的 src/questions.json（CI 叠加构建时没有 banks/ 目录）。
+const questionGroups=JSON.parse(fs.readFileSync(path.join(root,'src','questions.json'),'utf8'));
+const mathRows=questionGroups.find(g=>g[0]==='数学 · 三上')[1];
+const rows99=questionGroups.find(g=>g[0]==='数学 · 九九乘法表')[1];
 const context={shuffle,console,
  groups:[['语文 · 三上',[['语','a','b','c','d','']]],['数学 · 三上',mathRows],
   ['英语 · 三上',[['英','a','b','c','d','']]],['数学 · 九九乘法表',rows99]],
