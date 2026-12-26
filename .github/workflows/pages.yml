@@ -1,0 +1,55 @@
+name: 发布同学大作战
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 取改造文件（本仓库）
+        uses: actions/checkout@v4
+        with:
+          path: overlay
+      - name: 取上游游戏素材
+        uses: actions/checkout@v4
+        with:
+          repository: HiJiQiMao/star-duel-classroom
+          path: game
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: 叠加改造文件到游戏源码
+        run: rsync -a --exclude '.git' --exclude '.github' overlay/ game/
+      - name: 构建并测试
+        working-directory: game
+        run: |
+          npm run check
+          node scripts/build.cjs --preview
+          python3 scripts/assemble-dist.py
+          ls -lh dist/
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: game/dist
+  deploy:
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@v4
