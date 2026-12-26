@@ -41,6 +41,7 @@ const voyageDuo=(()=>{
   const card=$('#board'+i);card.className=`board c${i}`;card.scrollTop=0;return card;
  }
  function question(g){
+  const v=g.voyage;
   resetCard(0);resetCard(1);
   notice(`<span>${icon('spark')} 各自作答，两人提交后一起揭晓</span><span class="vKeyHelp">你来答左边，${esc(v.names[1])} 答右边</span>`);
   refresh(g);showBatch(g.sides);

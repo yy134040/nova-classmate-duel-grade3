@@ -12,7 +12,7 @@ function dock(inHall=false,inSeats=false){
  const library=item('library','book','题库','aria-haspopup="dialog" title="'+(bank.id?'当前题库 · '+esc(bank.name)+'（'+bank.list.length+' 题）':'请选择题库')+'"');
  const more=item('classTools','layers','课堂工具','aria-haspopup="dialog"');
  if(inHall)return '<div class="dock hallDock">'+library+item('rules','gear','对局设置')+
-  item('history','trophy','战绩战报')+item('parentSettings','people','家长设置')+'</div>';
+  item('history','trophy','战绩战报')+item('luckyHub','spark','家长奖励转盘')+item('parentSettings','people','家长设置')+'</div>';
  const count=mode==='pairs'?`每人 ${questionCount()} 对`:mode==='rush'||mode==='randomOne'?`共 ${questionCount()} 题`:`每${['random','multi','solo'].includes(mode)||useIndividuals()?'人':'队'} ${questionCount()} 题`;
  return '<div class="dock">'+library+
   item('rules','gear','对局设置<b>'+count+' · '+(r.timer?r.timer+' 秒':'不限时')+'</b>')+
