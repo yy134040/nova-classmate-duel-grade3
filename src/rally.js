@@ -27,7 +27,7 @@ const rally=(()=>{
   const data=typeof key==='number'?clips[key]:hasLine(key)?zh[key]:null;
   if(!data||!ac)return Promise.resolve(null);
   try{
-   const job=mediaArrayBuffer(data).then(bytes=>ac.decodeAudioData(bytes)).catch(()=>{if(decoded.get(key)===job)decoded.delete(key);return null});
+   const job=ac.decodeAudioData(base64Bytes(data).buffer).catch(()=>{if(decoded.get(key)===job)decoded.delete(key);return null});
    decoded.set(key,job);
    if(decoded.size>24)decoded.delete(decoded.keys().next().value);
    return job;

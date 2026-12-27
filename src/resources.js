@@ -11,13 +11,6 @@ function mediaData(id){
  const early=document.getElementById('lobbyMedia')?.content.getElementById('art-'+id);
  return (early||document.getElementById('battleMedia').content.getElementById('art-'+id)).textContent;
 }
-// 分包版素材是 assets/ 独立文件（相对路径），单文件版是内嵌 base64/data URL。
-// 音频统一走这里拿字节：分包版首次播放时才下载，之后走 SW 缓存。
-function mediaArrayBuffer(data){
- if(typeof data==='string'&&data.startsWith('assets/'))
-  return fetch(data).then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()});
- return Promise.resolve(base64Bytes(data).buffer);
-}
 function mediaEntries(ids){
  const entries=Array.isArray(ids)?[]:Object.create(null);
  for(const [key,id] of Object.entries(ids))Object.defineProperty(entries,key,{enumerable:true,get:()=>mediaData(id)});
@@ -31,7 +24,7 @@ function fallbackArtworkToData(){
  if(!sheet)return;
  for(const [id,url] of artURLs.entries()){
   const original=artworkBytes[id];
-  if(!original||url===original||!original.startsWith('data:'))continue;
+  if(!original||url===original)continue;
   try{URL.revokeObjectURL?.(url)}catch{}
   artURLs.set(id,original);
   const target=id==='sky'?':root{--sky':'.'+id+'{--pic';
@@ -39,7 +32,6 @@ function fallbackArtworkToData(){
  }
 }
 function artworkURL(original){
- if(!original.startsWith('data:'))return original; // 分包版相对路径，浏览器按需加载+SW缓存
  if(preferDataURL)return original;
  try{
   const bytes=base64Bytes(original.slice(original.indexOf(',')+1));

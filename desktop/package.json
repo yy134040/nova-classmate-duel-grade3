@@ -1,7 +1,7 @@
 {
   "name": "star-duel",
   "productName": "星穹对决",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "main": "main.cjs",
   "private": true
 }

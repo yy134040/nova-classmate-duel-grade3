@@ -5,41 +5,6 @@ const readText=file=>fs.readFileSync(file,'utf8').replace(/\r\n/g,'\n');
 const r=name=>readText(path.join(root,'src',name));
 const uri=(type,bytes)=>`data:${type};base64,`+Buffer.from(bytes).toString('base64');
 const asset=(file,type)=>uri(type,fs.readFileSync(path.join(root,'src/art',file)));
-const preview=process.argv.includes('--preview');
-// 分包版（Pages 部署）：大素材写成 dist/assets/ 独立文件，index.html 只留代码+题库，
-// 首屏几 MB 打开，素材由 Service Worker 后台缓存。单文件版（默认 build/桌面）不变。
-const splitAssets=preview&&!process.argv.includes('--split');
-const assetFiles=[];
-// 素材加速镜像：与上游仓库逐字节一致的素材，清单里标注上游 src 路径，
-// Service Worker 下载时优先走 jsDelivr 镜像、失败回退本站（见 sw.js）。
-// words/mandarin 小音频源自上游 JSON 内嵌、无独立文件，不标镜像走本站。
-function mirrorFor(name){
- let m;
- if(name==='title.woff2')return 'src/art/title.woff2';
- if(name==='music-ignite.mp3')return 'src/ignite.mp3';
- if(name==='music-skyward.mp3')return 'src/skyward.mp3';
- if((m=/^(duel|terrace|crimson|azure|momentum)\.png$/.exec(name)))return 'src/ring/'+name;
- if((m=/^portrait-(\d+)\.webp$/.exec(name)))return 'src/art/'+(+m[1]===0?'sky':heroes[+m[1]-1].id)+'.webp';
- if((m=/^world-(\d+)\.webp$/.exec(name)))return 'src/art/world'+m[1]+'.webp';
- if((m=/^fighter-(\d+)\.webp$/.exec(name)))return 'src/rigs/'+Object.keys(rigs)[+m[1]]+'.webp';
- if((m=/^real-(\d+)\.webp$/.exec(name))){
-  // realSheets 对象整数键在前：real-0..11 为 iron..dusk，real-12/13 为 idle/twin
-  const order=['iron','roots','pulse','jade','harbor','aureate','river','petal','fire','breeze','gate','dusk','idle','twin'];
-  return 'src/rigs-real/sheets/'+order[+m[1]]+'.webp';
- }
- if((m=/^calls-(\d+)\.mp3$/.exec(name)))return 'src/ring/voices/'+m[1].padStart(3,'0')+'.mp3';
- return null;
-}
-function writeAsset(name,bytes){
- const dir=path.join(root,'dist','assets');
- fs.mkdirSync(dir,{recursive:true});
- fs.writeFileSync(path.join(dir,name),bytes);
- const entry={path:'assets/'+name,size:bytes.length};
- const mirror=mirrorFor(name);
- if(mirror)entry.mirror=mirror;
- assetFiles.push(entry);
- return 'assets/'+name;
-}
 const heroes=JSON.parse(r('nova.json'));
 function portraitStyle({id,focus:[x,y,w]}){
  const pc=v=>Number(v.toFixed(3))+'%';
@@ -72,9 +37,9 @@ const legacyColors=`@supports not (color:color-mix(in srgb,red,transparent)){
  @media(min-aspect-ratio:4/5){.wingCaption span{border-block:1px solid #fff4d07a}}
 }`;
 const artwork=Object.fromEntries(['sky',...heroes.map(h=>h.id)].map(id=>[id,asset(id+'.webp','image/webp')]));
-const titleFont=splitAssets?writeAsset('title.woff2',fs.readFileSync(path.join(root,'src/art/title.woff2'))):asset('title.woff2','font/woff2');
-const css=['style','heroes','lobby','battle','responsive','modes','draft','variants','show','nova','party','polish','pairs','motion','spotlight','bank-scroll','banks','goals','classroom','aura','theatre','cinema','ring','aurora','dialogs','arena-ui','trial','highlights','startup','rich','boss-lobby','boss','bomb','expedition','roster-stage','leaderboard','reward','relay','fun','chronicle','starlight','voyage','fleet','voyage-results','whiteboard'].map(stylesheet).concat(legacyColors).join('\n').replace('@TITLE@',titleFont)+'\n'+heroes.map(portraitStyle).join('\n');
+const css=['style','heroes','lobby','battle','responsive','modes','draft','variants','show','nova','party','polish','pairs','motion','spotlight','bank-scroll','banks','goals','classroom','aura','theatre','cinema','ring','aurora','dialogs','arena-ui','trial','highlights','startup','rich','boss-lobby','boss','bomb','expedition','roster-stage','leaderboard','reward','relay','fun','chronicle','starlight','voyage','fleet','voyage-results','whiteboard'].map(stylesheet).concat(legacyColors).join('\n').replace('@TITLE@',asset('title.woff2','font/woff2'))+'\n'+heroes.map(portraitStyle).join('\n');
 const version=require('../package.json').version;
+const preview=process.argv.includes('--preview');
 const sourceEdition=process.argv.includes('--source')||(!preview&&fs.existsSync(path.join(root,'..','启动星穹对决.exe')));
 const folderId=sourceEdition?require('./classroom-folder.cjs')(root):'';
 if(require('../desktop/package.json').version!==version)throw Error('Desktop and HTML versions must match');
@@ -91,12 +56,7 @@ const lobbyMedia=[],battleMedia=[];
 function mediaRef(id,data){
  if(!/^[a-z0-9-]+$/i.test(id)||!/^(?:data:image\/(?:png|webp);base64,)?[A-Za-z0-9+/]+=*$/.test(data))throw Error('Invalid media '+id);
  const bank=/^(portrait-|music-|calls-|mandarin-)/.test(id)?lobbyMedia:battleMedia;
- let value=data;
- if(splitAssets){
-  const m=/^data:image\/(png|webp);base64,(.*)$/.exec(data);
-  value=writeAsset(id+'.'+(m?m[1]:'mp3'),Buffer.from(m?m[2]:data,'base64'));
- }
- bank.push('<i id="art-'+id+'">'+value+'</i>');
+ bank.push('<i id="art-'+id+'">'+data+'</i>');
  return id;
 }
 function mediaSet(prefix,items){
@@ -140,8 +100,7 @@ const engine=folderCode+'\n'+modules.map(renderModule).join('\n');
 for(const id of Object.keys(resources))if(!used.has(id))throw Error('Unused resource '+id);
 const sheet=r('xlsx.full.min.js').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,x=>'\\x'+x.charCodeAt(0).toString(16).padStart(2,'0'));
 const license=name=>readText(path.join(root,'licenses',name+'.txt')).replace(/--/g,'—');
-const connectPolicy="'self' https://cdn.jsdelivr.net https://gcore.jsdelivr.net"; // 单人版需要联网检查 version.json 更新；素材走 jsDelivr 加速镜像
-const mirrorPolicy="https://cdn.jsdelivr.net https://gcore.jsdelivr.net"; // 素材镜像域名，img/media/font 也放行防直连被 CSP 挡
+const connectPolicy="'self'"; // 单人版需要联网检查 version.json 更新
 const head=`<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -155,9 +114,9 @@ const head=`<!DOCTYPE html>
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="星穹对决">
 <link rel="apple-touch-icon" href="icon.png">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob: 'self' ${mirrorPolicy}; media-src data: blob: 'self' ${mirrorPolicy}; font-src data: 'self' ${mirrorPolicy}; connect-src ${connectPolicy}; worker-src blob: 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob: 'self'; font-src data:; connect-src ${connectPolicy}; worker-src blob: 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>星穹对决 · 同学大作战 ${version}</title>
-<link rel="icon" href="${splitAssets?'icon.png':uri('image/png',fs.readFileSync(path.join(root,'desktop','icon.png')))}">
+<link rel="icon" href="${uri('image/png',fs.readFileSync(path.join(root,'desktop','icon.png')))}">
 <style>${css}</style>
 <style id="portraitStyles"></style>
 <!-- Word pronunciations synthesized offline with Kokoro 82M, af_heart. Arcade announcer: original Kokoro 82M am_fenrir utterances and effects. NOVA illustrations supplied with the project. Classroom effects for Star Duel.
@@ -209,12 +168,6 @@ function pageHTML(pageHead,tag,source,teacher=false,includeSheet=true){
 }
 new Function(sheet);
 const html=pageHTML(head,body,engine);
-if(splitAssets){
- const rank=p=>p.startsWith('assets/portrait-')?0:p.startsWith('assets/world-')||p==='assets/title.woff2'?1:/assets\/(duel|terrace|crimson|azure|momentum)\./.test(p)?2:p.startsWith('assets/fighter-')?3:p.startsWith('assets/real-')?4:p.startsWith('assets/music-')?5:6;
- assetFiles.sort((a,b)=>rank(a.path)-rank(b.path)||a.path.localeCompare(b.path));
- fs.writeFileSync(path.join(root,'dist','assets.json'),JSON.stringify({version,files:assetFiles}));
- console.log('Split assets',assetFiles.length,'files',assetFiles.reduce((n,f)=>n+f.size,0),'bytes');
-}
 const output=preview?'dist/index.html':'index.html';
 fs.mkdirSync(path.dirname(path.join(root,output)),{recursive:true});
 fs.writeFileSync(path.join(root,output),html);

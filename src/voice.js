@@ -51,7 +51,7 @@ function speak(term,fail){
  try{
   let decoded=wordBuffers.get(index);
   if(!decoded){
-   decoded=mediaArrayBuffer(clip).then(bytes=>ctx.decodeAudioData(bytes));
+   decoded=ctx.decodeAudioData(base64Bytes(clip).buffer);
    wordBuffers.set(index,decoded);
    if(wordBuffers.size>12)wordBuffers.delete(wordBuffers.keys().next().value);
    decoded.catch(()=>{if(wordBuffers.get(index)===decoded)wordBuffers.delete(index)});
