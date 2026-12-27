@@ -5,6 +5,18 @@ const readText=file=>fs.readFileSync(file,'utf8').replace(/\r\n/g,'\n');
 const r=name=>readText(path.join(root,'src',name));
 const uri=(type,bytes)=>`data:${type};base64,`+Buffer.from(bytes).toString('base64');
 const asset=(file,type)=>uri(type,fs.readFileSync(path.join(root,'src/art',file)));
+const preview=process.argv.includes('--preview');
+// 分包版（Pages 部署）：大素材写成 dist/assets/ 独立文件，index.html 只留代码+题库，
+// 首屏几 MB 打开，素材由 Service Worker 后台缓存。单文件版（默认 build/桌面）不变。
+const splitAssets=preview&&!process.argv.includes('--split');
+const assetFiles=[];
+function writeAsset(name,bytes){
+ const dir=path.join(root,'dist','assets');
+ fs.mkdirSync(dir,{recursive:true});
+ fs.writeFileSync(path.join(dir,name),bytes);
+ assetFiles.push({path:'assets/'+name,size:bytes.length});
+ return 'assets/'+name;
+}
 const heroes=JSON.parse(r('nova.json'));
 function portraitStyle({id,focus:[x,y,w]}){
  const pc=v=>Number(v.toFixed(3))+'%';
@@ -37,9 +49,9 @@ const legacyColors=`@supports not (color:color-mix(in srgb,red,transparent)){
  @media(min-aspect-ratio:4/5){.wingCaption span{border-block:1px solid #fff4d07a}}
 }`;
 const artwork=Object.fromEntries(['sky',...heroes.map(h=>h.id)].map(id=>[id,asset(id+'.webp','image/webp')]));
-const css=['style','heroes','lobby','battle','responsive','modes','draft','variants','show','nova','party','polish','pairs','motion','spotlight','bank-scroll','banks','goals','classroom','aura','theatre','cinema','ring','aurora','dialogs','arena-ui','trial','highlights','startup','rich','boss-lobby','boss','bomb','expedition','roster-stage','leaderboard','reward','relay','fun','chronicle','starlight','voyage','fleet','voyage-results','whiteboard'].map(stylesheet).concat(legacyColors).join('\n').replace('@TITLE@',asset('title.woff2','font/woff2'))+'\n'+heroes.map(portraitStyle).join('\n');
+const titleFont=splitAssets?writeAsset('title.woff2',fs.readFileSync(path.join(root,'src/art/title.woff2'))):asset('title.woff2','font/woff2');
+const css=['style','heroes','lobby','battle','responsive','modes','draft','variants','show','nova','party','polish','pairs','motion','spotlight','bank-scroll','banks','goals','classroom','aura','theatre','cinema','ring','aurora','dialogs','arena-ui','trial','highlights','startup','rich','boss-lobby','boss','bomb','expedition','roster-stage','leaderboard','reward','relay','fun','chronicle','starlight','voyage','fleet','voyage-results','whiteboard'].map(stylesheet).concat(legacyColors).join('\n').replace('@TITLE@',titleFont)+'\n'+heroes.map(portraitStyle).join('\n');
 const version=require('../package.json').version;
-const preview=process.argv.includes('--preview');
 const sourceEdition=process.argv.includes('--source')||(!preview&&fs.existsSync(path.join(root,'..','启动星穹对决.exe')));
 const folderId=sourceEdition?require('./classroom-folder.cjs')(root):'';
 if(require('../desktop/package.json').version!==version)throw Error('Desktop and HTML versions must match');
@@ -56,7 +68,12 @@ const lobbyMedia=[],battleMedia=[];
 function mediaRef(id,data){
  if(!/^[a-z0-9-]+$/i.test(id)||!/^(?:data:image\/(?:png|webp);base64,)?[A-Za-z0-9+/]+=*$/.test(data))throw Error('Invalid media '+id);
  const bank=/^(portrait-|music-|calls-|mandarin-)/.test(id)?lobbyMedia:battleMedia;
- bank.push('<i id="art-'+id+'">'+data+'</i>');
+ let value=data;
+ if(splitAssets){
+  const m=/^data:image\/(png|webp);base64,(.*)$/.exec(data);
+  value=writeAsset(id+'.'+(m?m[1]:'mp3'),Buffer.from(m?m[2]:data,'base64'));
+ }
+ bank.push('<i id="art-'+id+'">'+value+'</i>');
  return id;
 }
 function mediaSet(prefix,items){
@@ -114,9 +131,9 @@ const head=`<!DOCTYPE html>
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="星穹对决">
 <link rel="apple-touch-icon" href="icon.png">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob: 'self'; font-src data:; connect-src ${connectPolicy}; worker-src blob: 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob: 'self'; font-src data: 'self'; connect-src ${connectPolicy}; worker-src blob: 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>星穹对决 · 同学大作战 ${version}</title>
-<link rel="icon" href="${uri('image/png',fs.readFileSync(path.join(root,'desktop','icon.png')))}">
+<link rel="icon" href="${splitAssets?'icon.png':uri('image/png',fs.readFileSync(path.join(root,'desktop','icon.png')))}">
 <style>${css}</style>
 <style id="portraitStyles"></style>
 <!-- Word pronunciations synthesized offline with Kokoro 82M, af_heart. Arcade announcer: original Kokoro 82M am_fenrir utterances and effects. NOVA illustrations supplied with the project. Classroom effects for Star Duel.
@@ -132,7 +149,19 @@ const pwaScript=`<script>
 window.__NOVA_VERSION__=${JSON.stringify(version)};
 (function(){
  if(!/^https?:$/.test(location.protocol))return;
- if('serviceWorker' in navigator){try{navigator.serviceWorker.register('sw.js',{scope:'./'})}catch(e){}}
+ if('serviceWorker' in navigator){
+  const paint=st=>{
+   window.__novaCache=st;
+   const text=!st||!st.total?'':st.done>=st.total?'离线缓存完成，可断网玩':'离线缓存中 '+Math.floor(st.done*100/st.total)+'%（联网等待即可，先玩也行）';
+   document.querySelectorAll('#cacheStatus').forEach(el=>{el.textContent=text});
+  };
+  navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.type==='nova-cache')paint(e.data)});
+  const ask=()=>{const sw=navigator.serviceWorker.controller;if(sw)sw.postMessage({type:'nova-precache'})};
+  navigator.serviceWorker.register('sw.js',{scope:'./'}).then(ask).catch(()=>{});
+  navigator.serviceWorker.addEventListener('controllerchange',ask);
+  window.addEventListener('online',ask);
+  window.__novaCachePaint=paint;
+ }
  // 更新改为家长在「家长设置」里手动检查，首页不再自动弹出。
 })();
 </script>`;
@@ -156,6 +185,12 @@ function pageHTML(pageHead,tag,source,teacher=false,includeSheet=true){
 }
 new Function(sheet);
 const html=pageHTML(head,body,engine);
+if(splitAssets){
+ const rank=p=>p.startsWith('assets/portrait-')?0:p.startsWith('assets/world-')||p==='assets/title.woff2'?1:/assets\/(duel|terrace|crimson|azure|momentum)\./.test(p)?2:p.startsWith('assets/fighter-')?3:p.startsWith('assets/real-')?4:p.startsWith('assets/music-')?5:6;
+ assetFiles.sort((a,b)=>rank(a.path)-rank(b.path)||a.path.localeCompare(b.path));
+ fs.writeFileSync(path.join(root,'dist','assets.json'),JSON.stringify({version,files:assetFiles}));
+ console.log('Split assets',assetFiles.length,'files',assetFiles.reduce((n,f)=>n+f.size,0),'bytes');
+}
 const output=preview?'dist/index.html':'index.html';
 fs.mkdirSync(path.dirname(path.join(root,output)),{recursive:true});
 fs.writeFileSync(path.join(root,output),html);

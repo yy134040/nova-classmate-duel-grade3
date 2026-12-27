@@ -61,7 +61,7 @@ function syncMix(){
  const next=requested.error?musicTracks[0]:requested;
  if(active&&!next.buf&&!next.pending&&!next.error){
   next.pending=true;
-  ac.decodeAudioData(base64Bytes(mediaData(next.id)).buffer).then(buffer=>{
+  mediaArrayBuffer(mediaData(next.id)).then(bytes=>ac.decodeAudioData(bytes)).then(buffer=>{
    next.buf=buffer;
   }).catch(()=>{
    next.error=true;

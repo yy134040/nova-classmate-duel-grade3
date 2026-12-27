@@ -1,6 +1,6 @@
 {
   "name": "nova-classmate-duel-grade3",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "private": true,
   "description": "星穹对决 · 同学大作战（三年级单人版）",
   "scripts": {
@@ -18,5 +18,7 @@
     "offline": "npm run check && python3 scripts/desktop.py offline",
     "mac": "npm run check && python3 scripts/desktop.py mac"
   },
-  "engines": {"node": ">=20"}
+  "engines": {
+    "node": ">=20"
+  }
 }

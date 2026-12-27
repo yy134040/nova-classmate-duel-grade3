@@ -46,9 +46,9 @@ function cover(){
  <h1>星穹对决</h1><div class="latin" aria-hidden="true"><i></i>STAR DUEL<i></i></div>
  <div class="coverIntro ${direct?'coverLesson':''}">${direct?lesson:'<b class="coverChapter"><i></i>星海共鸣<i></i></b><p>和班里的同学对战　·　并肩闯关</p>'}</div>
  <button class="enterGame" data-do="enterGame"><span class="gateWings" aria-hidden="true"><em></em><em></em></span><i></i><b>${drawing?'进入抽签':direct?'选择英雄':'进入游戏'}</b><i></i></button>
- <div class="coverLinks">${launchButton()}<i></i><button data-do="dojo" data-v="cover" class="dojoGate">${icon('flame')}演武场</button><i></i>${direct?`<button data-do="hall">${icon('home')}模式大厅</button>`:`<button data-do="album">${icon('hero')}英雄图鉴</button>`}<i></i><button data-do="help">${icon('help')}玩法说明</button></div></div>
+ <div class="coverLinks">${launchButton()}<i></i><button data-do="dojo" data-v="cover" class="dojoGate">${icon('flame')}演武场</button><i></i>${direct?`<button data-do="hall">${icon('home')}模式大厅</button>`:`<button data-do="album">${icon('hero')}英雄图鉴</button>`}<i></i><button data-do="help">${icon('help')}玩法说明</button></div><p id="cacheStatus" style="margin:.4em 0 0;font-size:12px;opacity:.75"></p></div>
  ${faces.map(tag).join('')}<div class="coverTrim" aria-hidden="true"></div></div>`);
- const root=$('.cover');bindCover(root);
+ const root=$('.cover');bindCover(root);window.__novaCachePaint?.(window.__novaCache);
  // Give the visible portraits priority before decoding the next screen.
  if(window.requestIdleCallback){
   if(!direct&&!drawing){

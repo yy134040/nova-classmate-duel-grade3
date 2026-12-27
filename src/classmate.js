@@ -111,6 +111,11 @@ function mateParseText(text){
  }).filter(Boolean);
  return mateValidate(rows);
 }
+function cacheStatusText(){
+ const st=window.__novaCache;
+ if(!st||!st.total)return '';
+ return st.done>=st.total?'离线缓存完成，可断网玩':'离线缓存中 '+Math.floor(st.done*100/st.total)+'%（联网等待即可，先玩也行）';
+}
 function parentSettings(){
  const data=mateData(),self=mateSelf();
  const status=data.students.length
@@ -129,7 +134,7 @@ function parentSettings(){
    <div class="row">${btn('editRewards',icon('edit')+'编辑奖项','','parent')}</div>
    <div class="row">${btn('library',icon('book')+'题库管理')}${btn('clearReports','清空战报记录')}${btn('lbClear','排行榜开启新赛季')}</div>
    <p class="note">题库、战报清空、排行榜重置都在这里操作，孩子在外面进不去。</p>
-   <p class="note">当前版本 ${esc(window.__NOVA_VERSION__||'')}。</p>
+   <p class="note">当前版本 ${esc(window.__NOVA_VERSION__||'')}。<span id="cacheStatus">${esc(cacheStatusText())}</span></p>
    <div class="row">${btn('checkUpdate',icon('spark')+'检查更新')}<span id="updateStatus" class="note"></span></div>`,
   (data.students.length?btn('mateClear','清除名单','bad'):'')+'<i class="fill"></i>'+btn('close','关闭','primary'),
   {size:'wide',close:()=>{parentUnlocked=false;dismiss()}});

@@ -6,16 +6,18 @@
 # 1) 集成正式题库（banks/ 就绪后；未就绪时 src 里是占位小样本）
 python3 scripts/integrate-banks.py
 
-# 2) 构建单文件游戏 -> dist/index.html
+# 2) 构建分包版游戏 -> dist/index.html（约3.6MB）+ dist/assets/ 素材 + dist/assets.json
 node scripts/build.cjs --preview
 
-# 3) 组装 PWA 部署产物 -> dist/{index.html,manifest.webmanifest,sw.js,version.json,icon.png}
+# 3) 组装 PWA 部署产物 -> dist/（index.html、assets/、assets.json、manifest、sw.js、version.json、icon.png）
 python3 scripts/assemble-dist.py
 ```
 
-把 `dist/` 里的 5 个文件推到新仓库 `nova-classmate-duel-grade3` 并开启
-GitHub Pages（从分支根目录发布）。所有引用都是相对路径，适配子路径
+Actions 构建后把 `dist/` 整体发布到仓库 `nova-classmate-duel-grade3` 的
+GitHub Pages。所有引用都是相对路径，适配子路径
 `https://<用户名>.github.io/nova-classmate-duel-grade3/`。
+首屏只下约 3.6MB 的 index.html，素材（约45MB）由 Service Worker 后台分批缓存，
+封面/家长设置显示「离线缓存 x%」，缓存完成后可断网完整游玩。
 
 ## 发新版本
 
@@ -33,8 +35,9 @@ GitHub Pages（从分支根目录发布）。所有引用都是相对路径，�
 
 ## iPad 离线使用
 
-Safari 打开 Pages 地址 → 分享 → 添加到主屏幕。首次联网打开后 Service Worker
-会缓存全部资源，之后可离线玩；联网时自动检查更新。
+Safari 打开 Pages 地址（首屏几 MB 快速打开）→ 分享 → 添加到主屏幕 →
+联网打开主屏幕图标，等封面「离线缓存」到 100% 后可断网玩。
+更新在家长设置里手动检查。
 
 ## 说明
 
