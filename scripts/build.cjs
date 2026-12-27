@@ -141,6 +141,7 @@ for(const id of Object.keys(resources))if(!used.has(id))throw Error('Unused reso
 const sheet=r('xlsx.full.min.js').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,x=>'\\x'+x.charCodeAt(0).toString(16).padStart(2,'0'));
 const license=name=>readText(path.join(root,'licenses',name+'.txt')).replace(/--/g,'—');
 const connectPolicy="'self' https://cdn.jsdelivr.net https://gcore.jsdelivr.net"; // 单人版需要联网检查 version.json 更新；素材走 jsDelivr 加速镜像
+const mirrorPolicy="https://cdn.jsdelivr.net https://gcore.jsdelivr.net"; // 素材镜像域名，img/media/font 也放行防直连被 CSP 挡
 const head=`<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -154,7 +155,7 @@ const head=`<!DOCTYPE html>
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="星穹对决">
 <link rel="apple-touch-icon" href="icon.png">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob: 'self'; font-src data: 'self'; connect-src ${connectPolicy}; worker-src blob: 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob: 'self' ${mirrorPolicy}; media-src data: blob: 'self' ${mirrorPolicy}; font-src data: 'self' ${mirrorPolicy}; connect-src ${connectPolicy}; worker-src blob: 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>星穹对决 · 同学大作战 ${version}</title>
 <link rel="icon" href="${splitAssets?'icon.png':uri('image/png',fs.readFileSync(path.join(root,'desktop','icon.png')))}">
 <style>${css}</style>

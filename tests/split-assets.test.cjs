@@ -72,17 +72,19 @@ test('service worker mirror-first with origin fallback and cache migration', asy
     const map = new Map();
     return {
       map,
-      async match(req) { return map.get(typeof req === 'string' ? req : req.url); },
+      async match(req) { const hit = map.get(typeof req === 'string' ? req : req.url); return hit && hit.clone ? hit.clone() : hit; },
       async put(req, res) { map.set(typeof req === 'string' ? req : req.url, res); },
+      async delete(req) { return map.delete(typeof req === 'string' ? req : req.url); },
       async addAll() {},
       async keys() { return [...map.keys()].map(url => ({ url })); },
     };
   };
-  const resp = (size, body) => ({
-    ok: true, status: 200,
-    headers: { get: k => k === 'content-length' ? String(size) : null },
-    clone() { return resp(size, body); },
+  const resp = (size, body, opts = {}) => ({
+    ok: true, status: 200, type: opts.type || 'basic',
+    headers: { get: k => k === 'content-length' ? String(size) : k === 'vary' ? (opts.vary || null) : k === 'content-type' ? (opts.contentType || null) : null },
+    clone() { return resp(size, body, opts); },
     async json() { return body; },
+    async arrayBuffer() { return new ArrayBuffer(opts.bodySize ?? size); },
   });
   // 旧版混合缓存里已有一份素材，激活时应迁移保留
   const old = makeCache();
@@ -92,7 +94,7 @@ test('service worker mirror-first with origin fallback and cache migration', asy
   const fetched = [];
   const messages = [];
   const sandbox = {
-    console, URL, AbortController, setTimeout, clearTimeout, Promise,
+    console, URL, AbortController, setTimeout, clearTimeout, Promise, Response,
     fetch: async url => {
       fetched.push(String(url));
       if (String(url).includes('assets.json')) return resp(0, { files: [
@@ -131,4 +133,100 @@ test('service worker mirror-first with origin fallback and cache migration', asy
   const last = messages[messages.length - 1];
   assert.equal(last.done, last.total, '进度应到 100%');
   assert.equal(last.total, 15, '进度按字节计');
+});
+
+test('mirror cors responses are normalized and bad cached entries self-heal', async () => {
+  // v1.0.8 回归：镜像响应是 cors 类型带 Vary，原样回给同源图片请求 Safari 拒绝，
+  // 人物消失。SW 必须规范化后入库/返回，旧缓存坏条目就地自愈不重复下载。
+  const vm = require('node:vm');
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  const build = fs.readFileSync(path.join(root, 'scripts/build.cjs'), 'utf8');
+  assert.match(build, /img-src[^;]*mirrorPolicy/, 'CSP img-src 应放行镜像');
+  assert.match(build, /media-src[^;]*mirrorPolicy/, 'CSP media-src 应放行镜像');
+  assert.match(build, /font-src[^;]*mirrorPolicy/, 'CSP font-src 应放行镜像');
+
+  const stores = new Map();
+  const makeCache = () => {
+    const map = new Map();
+    return {
+      map,
+      async match(req) { const key = typeof req === 'string' ? req : req.url; let hit = map.get(key); if (!hit) for (const [k, v] of map) if (key.endsWith(k.replace('./', '/'))) { hit = v; break; } return hit && hit.clone ? hit.clone() : hit; },
+      async put(req, res) { map.set(typeof req === 'string' ? req : req.url, res); },
+      async delete(req) { return map.delete(typeof req === 'string' ? req : req.url); },
+      async addAll() {},
+      async keys() { return [...map.keys()].map(url => ({ url })); },
+    };
+  };
+  const resp = (size, body, opts = {}) => ({
+    ok: true, status: 200, type: opts.type || 'basic',
+    headers: { get: k => k === 'content-length' ? String(size) : k === 'vary' ? (opts.vary || null) : k === 'content-type' ? (opts.contentType || null) : null },
+    clone() { return resp(size, body, opts); },
+    async json() { return body; },
+    async arrayBuffer() { return new ArrayBuffer(opts.bodySize ?? size); },
+  });
+  const manifest = { files: [
+    { path: 'assets/portrait-1.webp', size: 10, mirror: 'src/art/nova00.webp' },
+    { path: 'assets/fighter-0.webp', size: 8, mirror: 'src/rigs/nova01.webp' },
+    { path: 'assets/real-0.webp', size: 12, mirror: 'src/rigs-real/sheets/iron.webp' },
+  ] };
+  // 旧版本缓存：portrait 是镜像 cors 响应（字节正确），fighter 字节已损坏
+  const assetsCache = makeCache();
+  assetsCache.map.set('./assets/portrait-1.webp', resp(10, null, { type: 'cors', vary: 'Accept-Encoding', contentType: 'image/webp' }));
+  assetsCache.map.set('./assets/fighter-0.webp', resp(8, null, { type: 'cors', vary: 'Accept-Encoding', bodySize: 3 }));
+  stores.set('nova-classmate-duel-assets', assetsCache);
+
+  const listeners = {};
+  const fetched = [];
+  const sandbox = {
+    console, URL, AbortController, setTimeout, clearTimeout, Promise, Response,
+    fetch: async url => {
+      fetched.push(String(url));
+      if (String(url).includes('assets.json')) return resp(0, manifest);
+      if (String(url).includes('nova00')) throw Error('不应重复下载已缓存的 portrait');
+      if (String(url).includes('jsdelivr'))
+        return resp(String(url).includes('iron') ? 12 : 8, null, { type: 'cors', vary: 'Accept-Encoding', contentType: 'image/webp' });
+      throw Error('unexpected fetch ' + url);
+    },
+    caches: {
+      async open(name) { if (!stores.has(name)) stores.set(name, makeCache()); return stores.get(name); },
+      async match(req) {
+        for (const c of stores.values()) { const hit = await c.match(req); if (hit) return hit; }
+      },
+      async keys() { return [...stores.keys()]; },
+      async delete(name) { return stores.delete(name); },
+    },
+  };
+  sandbox.self = {
+    location: { origin: 'https://example.test' },
+    clients: { matchAll: async () => [{ postMessage: () => {} }], claim: async () => {} },
+    skipWaiting: async () => {},
+    addEventListener: (type, fn) => { listeners[type] = fn; },
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(sw, sandbox);
+  let done;
+  listeners.activate({ waitUntil: p => { done = p; } });
+  await done;
+
+  const portrait = assetsCache.map.get('./assets/portrait-1.webp');
+  assert.ok(portrait, 'portrait 应保留在缓存');
+  assert.notEqual(portrait.type, 'cors', 'portrait 应已规范化为同源响应');
+  assert.equal(portrait.headers.get('vary'), null, '规范化后不应带 Vary');
+  assert.equal(portrait.headers.get('content-type'), 'image/webp');
+  assert.equal(portrait.headers.get('content-length'), '10');
+  const fighter = assetsCache.map.get('./assets/fighter-0.webp');
+  assert.ok(fighter && fighter.type !== 'cors', '损坏的 fighter 应删掉重下并规范化');
+  assert.equal(fighter.headers.get('content-length'), '8');
+  const real = assetsCache.map.get('./assets/real-0.webp');
+  assert.ok(real && real.type !== 'cors', '镜像下载的 real 图集应规范化入库');
+
+  // 运行时图片请求（同源 assets 路径）拿到的必须是规范化响应
+  let responded;
+  listeners.fetch({
+    request: { url: 'https://example.test/game/assets/portrait-1.webp', method: 'GET', mode: 'no-cors' },
+    respondWith: p => { responded = p; },
+  });
+  const imgRes = await responded;
+  assert.notEqual(imgRes.type, 'cors', '图片请求不能拿到 cors 类型响应');
+  assert.equal((await imgRes.arrayBuffer()).byteLength, 10);
 });
