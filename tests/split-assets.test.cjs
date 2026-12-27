@@ -39,3 +39,96 @@ test('service worker precaches assets in background with progress', () => {
   const build = fs.readFileSync(path.join(root, 'scripts/build.cjs'), 'utf8');
   assert.match(build, /cacheStatus/);
 });
+
+test('asset manifest maps big assets to jsDelivr mirror, keeps all files', () => {
+  execFileSync(process.execPath, ['scripts/build.cjs', '--preview'], { cwd: root, stdio: 'pipe' });
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'dist/assets.json'), 'utf8'));
+  assert.equal(manifest.files.length, 421, '素材一个不少');
+  const mirrored = manifest.files.filter(f => f.mirror);
+  assert.equal(mirrored.length, 101, '101 个大素材走镜像');
+  assert.ok(mirrored.every(f => /^src\//.test(f.mirror)));
+  const mirrorBytes = mirrored.reduce((n, f) => n + f.size, 0);
+  assert.ok(mirrorBytes > 40 * 1024 * 1024, '镜像覆盖绝大部分字节');
+  // words/mandarin 源自上游 JSON 内嵌，无独立文件，走本站
+  assert.ok(manifest.files.filter(f => /assets\/(words|mandarin)-/.test(f.path)).every(f => !f.mirror));
+  const byPath = Object.fromEntries(manifest.files.map(f => [f.path, f.mirror]));
+  assert.equal(byPath['assets/duel.png'], 'src/ring/duel.png');
+  assert.equal(byPath['assets/portrait-0.webp'], 'src/art/sky.webp');
+  assert.equal(byPath['assets/real-12.webp'], 'src/rigs-real/sheets/idle.webp');
+  assert.equal(byPath['assets/music-ignite.mp3'], 'src/ignite.mp3');
+});
+
+test('service worker mirror-first with origin fallback and cache migration', async () => {
+  const vm = require('node:vm');
+  const sw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+  assert.match(sw, /cdn\.jsdelivr\.net/);
+  assert.match(sw, /gcore\.jsdelivr\.net/);
+  assert.match(sw, /nova-classmate-duel-assets/);
+  const classmate = fs.readFileSync(path.join(root, 'src/classmate.js'), 'utf8');
+  assert.ok(!/caches\.delete/.test(classmate), '更新不应清素材缓存');
+
+  const stores = new Map();
+  const makeCache = () => {
+    const map = new Map();
+    return {
+      map,
+      async match(req) { return map.get(typeof req === 'string' ? req : req.url); },
+      async put(req, res) { map.set(typeof req === 'string' ? req : req.url, res); },
+      async addAll() {},
+      async keys() { return [...map.keys()].map(url => ({ url })); },
+    };
+  };
+  const resp = (size, body) => ({
+    ok: true, status: 200,
+    headers: { get: k => k === 'content-length' ? String(size) : null },
+    clone() { return resp(size, body); },
+    async json() { return body; },
+  });
+  // 旧版混合缓存里已有一份素材，激活时应迁移保留
+  const old = makeCache();
+  old.map.set('https://example.test/game/assets/duel.png', resp(10));
+  stores.set('nova-classmate-duel-1.0.6', old);
+  const listeners = {};
+  const fetched = [];
+  const messages = [];
+  const sandbox = {
+    console, URL, AbortController, setTimeout, clearTimeout, Promise,
+    fetch: async url => {
+      fetched.push(String(url));
+      if (String(url).includes('assets.json')) return resp(0, { files: [
+        { path: 'assets/duel.png', size: 10, mirror: 'src/ring/duel.png' },
+        { path: 'assets/words-0.mp3', size: 5 },
+      ] });
+      if (String(url).includes('jsdelivr')) throw Error('mirror down');
+      return resp(String(url).includes('duel') ? 10 : 5);
+    },
+    caches: {
+      async open(name) { if (!stores.has(name)) stores.set(name, makeCache()); return stores.get(name); },
+      async match(req) {
+        for (const c of stores.values()) { const hit = await c.match(req); if (hit) return hit; }
+      },
+      async keys() { return [...stores.keys()]; },
+      async delete(name) { return stores.delete(name); },
+    },
+  };
+  sandbox.self = {
+    location: { origin: 'https://example.test' },
+    clients: { matchAll: async () => [{ postMessage: m => messages.push(m) }], claim: async () => {} },
+    skipWaiting: async () => {},
+    addEventListener: (type, fn) => { listeners[type] = fn; },
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(sw, sandbox);
+  let done;
+  listeners.activate({ waitUntil: p => { done = p; } });
+  await done;
+  const assets = stores.get('nova-classmate-duel-assets');
+  assert.ok(assets, '素材缓存应建立');
+  assert.ok(assets.map.has('./assets/words-0.mp3'), '无镜像素材应回退本站下载');
+  assert.ok([...assets.map.keys()].some(k => k.includes('assets/duel.png')), '已缓存素材应迁移保留');
+  assert.ok(!stores.has('nova-classmate-duel-1.0.6'), '旧缓存迁移后删除');
+  assert.ok(fetched.some(u => u.includes('cdn.jsdelivr.net')), '应先试镜像');
+  const last = messages[messages.length - 1];
+  assert.equal(last.done, last.total, '进度应到 100%');
+  assert.equal(last.total, 15, '进度按字节计');
+});

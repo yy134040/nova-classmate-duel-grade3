@@ -10,11 +10,34 @@ const preview=process.argv.includes('--preview');
 // 首屏几 MB 打开，素材由 Service Worker 后台缓存。单文件版（默认 build/桌面）不变。
 const splitAssets=preview&&!process.argv.includes('--split');
 const assetFiles=[];
+// 素材加速镜像：与上游仓库逐字节一致的素材，清单里标注上游 src 路径，
+// Service Worker 下载时优先走 jsDelivr 镜像、失败回退本站（见 sw.js）。
+// words/mandarin 小音频源自上游 JSON 内嵌、无独立文件，不标镜像走本站。
+function mirrorFor(name){
+ let m;
+ if(name==='title.woff2')return 'src/art/title.woff2';
+ if(name==='music-ignite.mp3')return 'src/ignite.mp3';
+ if(name==='music-skyward.mp3')return 'src/skyward.mp3';
+ if((m=/^(duel|terrace|crimson|azure|momentum)\.png$/.exec(name)))return 'src/ring/'+name;
+ if((m=/^portrait-(\d+)\.webp$/.exec(name)))return 'src/art/'+(+m[1]===0?'sky':heroes[+m[1]-1].id)+'.webp';
+ if((m=/^world-(\d+)\.webp$/.exec(name)))return 'src/art/world'+m[1]+'.webp';
+ if((m=/^fighter-(\d+)\.webp$/.exec(name)))return 'src/rigs/'+Object.keys(rigs)[+m[1]]+'.webp';
+ if((m=/^real-(\d+)\.webp$/.exec(name))){
+  // realSheets 对象整数键在前：real-0..11 为 iron..dusk，real-12/13 为 idle/twin
+  const order=['iron','roots','pulse','jade','harbor','aureate','river','petal','fire','breeze','gate','dusk','idle','twin'];
+  return 'src/rigs-real/sheets/'+order[+m[1]]+'.webp';
+ }
+ if((m=/^calls-(\d+)\.mp3$/.exec(name)))return 'src/ring/voices/'+m[1].padStart(3,'0')+'.mp3';
+ return null;
+}
 function writeAsset(name,bytes){
  const dir=path.join(root,'dist','assets');
  fs.mkdirSync(dir,{recursive:true});
  fs.writeFileSync(path.join(dir,name),bytes);
- assetFiles.push({path:'assets/'+name,size:bytes.length});
+ const entry={path:'assets/'+name,size:bytes.length};
+ const mirror=mirrorFor(name);
+ if(mirror)entry.mirror=mirror;
+ assetFiles.push(entry);
  return 'assets/'+name;
 }
 const heroes=JSON.parse(r('nova.json'));
@@ -117,7 +140,7 @@ const engine=folderCode+'\n'+modules.map(renderModule).join('\n');
 for(const id of Object.keys(resources))if(!used.has(id))throw Error('Unused resource '+id);
 const sheet=r('xlsx.full.min.js').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,x=>'\\x'+x.charCodeAt(0).toString(16).padStart(2,'0'));
 const license=name=>readText(path.join(root,'licenses',name+'.txt')).replace(/--/g,'—');
-const connectPolicy="'self'"; // 单人版需要联网检查 version.json 更新
+const connectPolicy="'self' https://cdn.jsdelivr.net https://gcore.jsdelivr.net"; // 单人版需要联网检查 version.json 更新；素材走 jsDelivr 加速镜像
 const head=`<!DOCTYPE html>
 <html lang="zh-CN">
 <head>

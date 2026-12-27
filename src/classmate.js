@@ -196,8 +196,9 @@ act.checkUpdate=async()=>{
 };
 act.doUpdate=async()=>{
  say('更新中…');
+ // 不清 Cache Storage：已下载的离线素材跨版本保留，新版 SW 激活时迁移复用，
+ // 只注销旧 SW 让刷新后注册新版，避免素材从头下载。
  const jobs=[];
- if(window.caches)jobs.push(caches.keys().then(keys=>Promise.all(keys.map(k=>caches.delete(k)))));
  if('serviceWorker' in navigator)jobs.push(navigator.serviceWorker.getRegistrations().then(rs=>Promise.all(rs.map(r=>r.unregister()))));
  await Promise.allSettled(jobs);
  location.reload();
